@@ -53,6 +53,8 @@ public class AuthService {
 
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public AuthResult refresh(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) throw new InvalidRefreshTokenException("Missing");
+
         Integer userId = refreshTokenService.rotate(rawRefreshToken);
         AppUser appUser = appUserRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("AppUser", userId));

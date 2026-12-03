@@ -1,5 +1,6 @@
 package com.adrgastin.banking.security;
 
+import com.adrgastin.banking.exception.InvalidRefreshTokenException;
 import com.adrgastin.banking.user.AppUser;
 import com.adrgastin.banking.user.AppUserDTO;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,7 +41,7 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<JwtResponse> refresh(@CookieValue("refreshToken") String rawRefreshToken, HttpServletResponse response) {
+    public ResponseEntity<JwtResponse> refresh(@CookieValue(value = "refreshToken", required = false) String rawRefreshToken, HttpServletResponse response) {
         AuthResult result =  authService.refresh(rawRefreshToken);
         setRefreshCookie(response, result.refreshToken());
         return ResponseEntity.ok(toJwtResponse(result));
