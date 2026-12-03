@@ -12,10 +12,10 @@ export const routes: Routes = [
     { path: 'login', loadComponent: () => import('./features/auth/login/login').then(c => c.Login) },
     { path: 'register', loadComponent: () => import('./features/auth/register/register').then(c => c.Register) },
     { path: 'dashboard', component: Dashboard, canActivate: [authGuard] },
-    { path: 'accounts', component: Accounts, canActivate: [authGuard, roleGuard('USER')] },
-    { path: 'transactions', component: Transactions, canActivate: [authGuard, roleGuard('USER')] },
-    { path: 'cards', component: Cards, canActivate: [authGuard, roleGuard('USER')] },
+    { path: 'accounts', component: Accounts, canActivate: [authGuard, roleGuard('ROLE_USER')] },
+    { path: 'transactions', component: Transactions, canActivate: [authGuard, roleGuard('ROLE_USER')] },
+    { path: 'cards', component: Cards, canActivate: [authGuard, roleGuard('ROLE_USER')] },
     { path: 'profile', component: Profile, canActivate: [authGuard] },
-    { path: 'admin', loadComponent: () => import('./features/admin-panel/admin-panel').then(c => c.AdminPanel), canActivate: [authGuard, roleGuard('ADMIN', 'MOD')] },
+    { path: 'admin', loadComponent: () => import('./features/admin-panel/admin-panel').then(c => c.AdminPanel), canActivate: [authGuard, roleGuard('ROLE_ADMIN', 'ROLE_MOD')] },
     { path: '**', redirectTo: '' }
 ];

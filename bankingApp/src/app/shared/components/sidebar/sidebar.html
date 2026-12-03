@@ -12,7 +12,7 @@
                     <i class="fa-solid fa-house" [class.collapsed]="isSidebarCollapsed()"></i>
                     <span class="sidebar-item-text" [class.collapsed]="isSidebarCollapsed()">Dashboard</span>
                 </a></li>
-                @if (currentUser()?.role === 'USER') {
+                @if (currentUser()?.roles?.includes('ROLE_USER')) {
                     <li><a href="#" [routerLink]="['/accounts']" routerLinkActive="active" class="sidebar-item" title="Accounts">
                         <i class="fa-solid fa-wallet" [class.collapsed]="isSidebarCollapsed()"></i>
                         <span class="sidebar-item-text" [class.collapsed]="isSidebarCollapsed()">Accounts</span>
@@ -36,7 +36,7 @@
                     <i class="fa-regular fa-circle-user" [class.collapsed]="isSidebarCollapsed()"></i>
                     <span class="sidebar-item-text" [class.collapsed]="isSidebarCollapsed()">Profile</span>
                 </a></li>
-                <li><button class="sidebar-item" type="button" title="Log out" (click)="authService.logout()">
+                <li><button class="sidebar-item" type="button" title="Log out" (click)="logout()">
                     <i class="fa-solid fa-arrow-right-from-bracket" [class.collapsed]="isSidebarCollapsed()"></i>
                     <span class="sidebar-item-text" [class.collapsed]="isSidebarCollapsed()">Log out</span>
                 </button></li>

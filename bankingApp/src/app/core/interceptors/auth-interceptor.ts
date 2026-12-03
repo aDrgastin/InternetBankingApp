@@ -1,19 +1,27 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth-service';
 
+const SKIP_ENDPOINTS = ['/api/auth/login', '/api/auth/register', '/api/auth/refresh'];
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-    const authToken = localStorage.getItem('token');
-    if (!authToken) return next(req);
-    return next(req.clone({
-        headers: req.headers.set('Authorization', `Bearer ${authToken}`)
-    })).pipe(
+    if (SKIP_ENDPOINTS.some(u => req.url.includes(u))) return next(req);
+
+    const authService = inject(AuthService);
+    const withToken = (token: string | null) =>
+        token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+
+    return next(withToken(authService.getToken())).pipe(
         catchError((err: HttpErrorResponse) => {
-            if (!req.url.includes('/api/auth') && err.error?.status === 'TOKEN_EXPIRED' || err.error?.status === 'INVALID_TOKEN') {
-                inject(AuthService).logout();
-            }
-            return throwError(() => err);
+            if (err.status !== 401) return throwError(() => err);
+            return authService.refreshToken().pipe(
+                switchMap(res => next(withToken(res.accessToken))),
+                catchError(refreshErr => {
+                    authService.clearSession();
+                    return throwError(() => refreshErr);
+                })
+            );
         })
     );
 };

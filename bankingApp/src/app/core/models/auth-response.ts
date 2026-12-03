@@ -1,7 +1,6 @@
 import { User } from "./user";
 
 export interface AuthResponse {
-    status: string;
-    token: string;
+    accessToken: string;
     user: User;
 }

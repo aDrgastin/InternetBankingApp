@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { catchError, EMPTY, forkJoin, map, switchMap, tap, throwError } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, map, Observable, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { User } from '../models/user';
 import { AuthResponse } from '../models/auth-response';
 import { AccountService } from './account-service';
@@ -20,22 +20,23 @@ export class AuthService {
     private readonly cardService = inject(CardService);
     private readonly router = inject(Router);
 
+    private tokenRefresh$: Observable<AuthResponse> | null = null;
+    private accessToken: string | null = null;
     private readonly currentUser = signal<User | null>(null);
     readonly user = this.currentUser.asReadonly();
     readonly isAuthenticated = computed(() => this.currentUser() !== null);
-    readonly isPrivileged = computed(() => ['ADMIN', 'MOD'].includes(this.currentUser()?.role ?? ''));
+    readonly isPrivileged = computed(() => this.currentUser()?.roles.some(r => ['ROLE_ADMIN', 'ROLE_MOD'].includes(r)));
 
     login(username: string, password: string) {
-        return this.http.post<AuthResponse>(`${this.API_ENDPOINT}/login`, { username, password }).pipe(
+        return this.http.post<AuthResponse>(`${this.API_ENDPOINT}/login`, { username, password }, { withCredentials: true }).pipe(
             map(res => {
-                if (!res.user) throw new Error('INVALID_RESPONSE');
                 return {
-                    token: res.token,
+                    token: res.accessToken,
                     user: this.mapUser(res.user)
                 };
             }),
             tap(res => {
-                localStorage.setItem('token', res.token);
+                this.accessToken = res.token;
                 this.currentUser.set(res.user);
             }),
             switchMap(() => forkJoin([
@@ -44,11 +45,11 @@ export class AuthService {
                 this.cardService.loadCards()
             ])),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
+                const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
-                if (status === 'USER_NOT_FOUND' || status === 'WRONG_PASSWORD') {
-                    console.error('Invalid username or password:', err);
-                    message = 'Invalid username or password';
+                if (status === 'INVALID_CREDENTIALS') {
+                    console.error('Invalid credentials:', err);
+                    message = 'Invalid credentials';
                 } else if (status === 'MISSING_CREDENTIALS') {
                     console.error('Missing credentials:', err);
                     message = 'Please fill in all fields';
@@ -59,28 +60,45 @@ export class AuthService {
     }
 
     logout() {
-        localStorage.removeItem('token');
+        return this.http.post(`${this.API_ENDPOINT}/logout`, null, { withCredentials: true }).pipe(
+            tap(() => {
+                this.accessToken = null;
+                this.currentUser.set(null);
+                this.accountService.clearAccounts();
+                this.transactionService.clearTransactions();
+                this.cardService.clearCards();
+                this.router.navigate(['/login']);
+            })
+        );
+    }
+
+    refreshToken() {
+        this.tokenRefresh$ ??= this.http.post<AuthResponse>(`${this.API_ENDPOINT}/refresh`, null, { withCredentials: true }).pipe(
+            tap(res => this.accessToken = res.accessToken),
+            finalize(() => this.tokenRefresh$ = null),
+            shareReplay({ bufferSize: 1, refCount: false })
+        );
+        return this.tokenRefresh$;
+    }
+
+    clearSession() {
+        this.accessToken = null;
         this.currentUser.set(null);
         this.accountService.clearAccounts();
         this.transactionService.clearTransactions();
         this.cardService.clearCards();
-        this.router.navigate(['/login']);
     }
 
     getToken() {
-        return localStorage.getItem('token');
+        return this.accessToken;
     }
 
     autoLogin() {
-        if (!this.getToken()) return EMPTY;
-        return this.http.get<{ user: User }>(`${this.API_ENDPOINT}/me`).pipe(
-            map(res => {
-                if (!res) throw new Error('INVALID_RESPONSE');
-                return this.mapUser(res.user);
-            }),
-            tap((user: User) => {
+        return this.refreshToken().pipe(
+            map(res => this.mapUser(res.user)),
+            tap(user => {
                 this.currentUser.set(user);
-                console.log('Auto-logged in as', user.username);
+                console.debug('Auto-logged in as', user.username);
             }),
             switchMap(() => forkJoin([
                 this.accountService.loadAccounts(),
@@ -88,39 +106,34 @@ export class AuthService {
                 this.cardService.loadCards()
             ])),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                if (status === 'NO_TOKEN') {
-                    console.error('No token:', err);
-                } else if (status === 'TOKEN_EXPIRED') {
-                    console.error('Token expired:', err);
-                } else if (status === 'INVALID_TOKEN') {
-                    console.error('Invalid token:', err);
-                } else if (status === 'USER_NOT_FOUND') {
-                    console.error('User not found:', err);
+                const status = err.error?.errorCode;
+                if (status === 'INVALID_REFRESH_TOKEN') {
+                    console.debug('No active session');
+                } else {
+                    console.error('Auto-login failed:', status);
                 }
-                localStorage.removeItem('token');
-                this.router.navigate(['/login']);
+                this.clearSession();
                 return EMPTY;
             })
         );
     }
 
     register(pin: string, username: string, password: string, firstName: string, lastName: string, email: string) {
-        return this.http.post<AuthResponse>(`${this.API_ENDPOINT}/register`, { pin, username, password, firstName, lastName, email }).pipe(
+        return this.http.post<AuthResponse>(`${this.API_ENDPOINT}/register`, { pin, username, password, firstName, lastName, email }, { withCredentials: true }).pipe(
             map(res => {
-                if (!res.user) throw new Error('INVALID_RESPONSE');
+                if (!res.accessToken || !res.user) throw new Error('INVALID_RESPONSE');
                 return {
-                    token: res.token,
+                    token: res.accessToken,
                     user: this.mapUser(res.user)
                 };
             }),
             tap(res => {
-                localStorage.setItem('token', res.token);
+                this.accessToken = res.token;
                 this.currentUser.set(res.user);
             }), catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
+                const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
-                if (status === 'USER_EXISTS') {
+                if (status === 'APPUSER_EXISTS') {
                     console.error('User already exists:', err);
                     message = 'User already exists';
                 } else if (status === 'MISSING_CREDENTIALS') {
@@ -133,20 +146,17 @@ export class AuthService {
     }
 
     updateUser(updatedUser: User) {
-        return this.http.put<{ user: User }>(`${this.API_ENDPOINT}/${updatedUser.id}`, { pin: updatedUser.pin, username: updatedUser.username, firstName: updatedUser.firstName, lastName: updatedUser.lastName, email: updatedUser.email }).pipe(
-            map(res => {
-                if (!res.user) throw new Error('INVALID_RESPONSE');
-                return this.mapUser(res.user);
-            }),
+        return this.http.patch<User>(`${environment.API_URL}/api/users/${updatedUser.id}`, { username: updatedUser.username, firstName: updatedUser.firstName, lastName: updatedUser.lastName, email: updatedUser.email }).pipe(
+            map(res => this.mapUser(res)),
             tap(user => {
                 if (user.id === this.currentUser()?.id) {
                     this.currentUser.set(user);
                 }
             }),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
+                const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
-                if (status === 'USER_NOT_FOUND') {
+                if (status === 'APPUSER_NOT_FOUND') {
                     console.error('User not found:', err);
                     message = 'User not found';
                 } else if (status === 'MISSING_DATA') {
@@ -164,7 +174,7 @@ export class AuthService {
     changePassword(userId: number, currentPassword: string, newPassword: string) {
         return this.http.patch<{ status: string }>(`${this.API_ENDPOINT}/${userId}/password`, { currentPassword, newPassword }).pipe(
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
+                const status = err.error?.errorCode;
                 let message = 'Failed to change password';
                 if (status === 'INVALID_ID') message = 'Invalid id';
                 else if (status === 'MISSING_DATA') message = 'Please fill in all fields';
@@ -176,13 +186,13 @@ export class AuthService {
     }
 
     getAllUsers() {
-        return this.http.get<{ status: string, users: any[] }>(`${this.API_ENDPOINT}/users`).pipe(
+        return this.http.get<any[]>(`${environment.API_URL}/api/users`).pipe(
             map(res => {
-                if (!Array.isArray(res.users)) throw new Error('INVALID_RESPONSE');
-                return res.users.map(u => this.mapUser(u));
+                if (!Array.isArray(res)) throw new Error('INVALID_RESPONSE');
+                return res.map(u => this.mapUser(u));
             }),
             catchError(err => {
-                const status = err.error?.status;
+                const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
                 if (status === 'INVALID_RESPONSE') {
                     console.error('Unexpected API response:', err);

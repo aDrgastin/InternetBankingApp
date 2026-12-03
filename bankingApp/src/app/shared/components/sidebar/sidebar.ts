@@ -18,4 +18,10 @@ export class Sidebar {
   toggleSidebar() {
     this.sidebarToggle.emit();
   }
+
+  logout() {
+    this.authService.logout().subscribe({
+      error: (err) => console.log('Error while logging out:', err)
+    });
+  }
 }

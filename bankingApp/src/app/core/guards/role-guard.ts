@@ -5,7 +5,7 @@ import { AuthService } from '../services/auth-service';
 export const roleGuard = (...allowedRoles: string[]): CanActivateFn => () => {
     const authService = inject(AuthService);
     const router = inject(Router);
-    const role = authService.user()?.role;
-    if (role && allowedRoles.includes(role)) return true;
+    const roles = authService.user()?.roles;
+    if (roles && roles.some(r => allowedRoles.includes(r))) return true;
     return router.createUrlTree(['/dashboard']);
 };
