@@ -19,4 +19,6 @@ public interface AccountRepository extends JpaRepository<Account, Integer> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Account a WHERE a.id = :id")
     Optional<Account> findByIdForUpdate(@Param("id") Integer id);
+
+    boolean existsByUsers_IdAndStatusNot(Integer userId, AccountStatus status);
 }

@@ -8,6 +8,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
 import org.hibernate.annotations.SourceType;
 
 import java.time.LocalDateTime;
@@ -46,6 +48,10 @@ public class AppUser {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     @CreationTimestamp(source = SourceType.DB)
     private LocalDateTime createdAt;
+
+    @Column(name = "deleted_at")
+    @SoftDelete(columnName = "deleted_at", strategy = SoftDeleteType.TIMESTAMP)
+    private LocalDateTime deletedAt;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "user_account", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "account_id"))

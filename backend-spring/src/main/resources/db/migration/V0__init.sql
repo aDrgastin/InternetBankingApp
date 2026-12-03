@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS app_user (
     last_name       VARCHAR(255) NOT NULL,
     email           VARCHAR(75) NOT NULL,
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE INDEX uq_app_user_pin (pin),
     UNIQUE INDEX uq_app_user_username (username)
