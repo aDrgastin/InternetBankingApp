@@ -27,6 +27,12 @@ public class CardController {
         return ResponseEntity.ok(cardService.getById(id, principal.getId(), principal.isPrivileged()));
     }
 
+    @GetMapping("/user/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MOD')")
+    public ResponseEntity<List<CardDTO>> getAllByUserId(@PathVariable Integer id) {
+        return ResponseEntity.ok(cardService.getAllByUserId(id));
+    }
+
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MOD')")
     public ResponseEntity<CardDTO> create(@RequestBody @Valid CreateCardCommand command, @AuthenticationPrincipal AppUserDetails principal) {
