@@ -66,10 +66,10 @@
                                         <td class="text-muted small d-none d-md-table-cell">{{ user.email }}</td>
                                         <td>
                                             <span class="role-pill"
-                                            [class.role-pill--admin]="user.role === 'ADMIN'"
-                                            [class.role-pill--mod]="user.role === 'MOD'"
-                                            [class.role-pill--user]="user.role === 'USER'">
-                                                {{ user.role }}
+                                            [class.role-pill--admin]="user.roles[0] === 'ADMIN'"
+                                            [class.role-pill--mod]="user.roles[0] === 'MOD'"
+                                            [class.role-pill--user]="user.roles[0] === 'USER'">
+                                                {{ user.roles[0] }}
                                             </span>
                                         </td>
                                         <td class="text-muted small d-none d-lg-table-cell">{{ user.createdAt | date:'mediumDate' }}</td>
