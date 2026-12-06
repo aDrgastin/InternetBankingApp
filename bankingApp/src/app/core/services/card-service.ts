@@ -17,20 +17,14 @@ export class CardService {
 
     loadCards() {
         if (this.loaded) return EMPTY;
-        return this.http.get<{ status: string, cards: any[] }>(`${this.API_ENDPOINT}/my`).pipe(
+        return this.http.get<any[]>(`${this.API_ENDPOINT}/my`).pipe(
             map(res => {
-                if (!Array.isArray(res?.cards)) throw new Error('INVALID_RESPONSE');
-                return res.cards.map(c => this.mapCard(c));
+                if (!Array.isArray(res)) throw new Error('INVALID_RESPONSE');
+                return res.map(c => this.mapCard(c));
             }),
             tap(cards => {
                 this.cardsSignal.set(cards);
                 this.loaded = true;
-            }),
-            catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to load cards';
-                if (status === 'UNAUTHORIZED') message = 'Session expired';
-                return throwError(() => new Error(message, { cause: err }));
             })
         );
     }
@@ -46,10 +40,10 @@ export class CardService {
     }
 
     updateCardStatus(cardId: number, newStatus: string) {
-        return this.http.patch<{ card: Card }>(`${this.API_ENDPOINT}/${cardId}/status`, { status: newStatus }).pipe(
+        return this.http.patch<Card>(`${this.API_ENDPOINT}/${cardId}/status`, { status: newStatus }).pipe(
             map(res => {
-                if (!res.card) throw new Error('INVALID_RESPONSE');
-                return this.mapCard(res.card);
+                if (!res) throw new Error('INVALID_RESPONSE');
+                return this.mapCard(res);
             }),
             tap(card => {
                 if (this.cardsSignal().some(c => c.id === card.id)) {
@@ -59,28 +53,20 @@ export class CardService {
                 }
             }),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to update status';
-                if (status === 'FORBIDDEN') message = 'You are not authorized';
-                else if (status === 'INVALID_ID') message = 'Invalid card';
-                else if (status === 'NOT_FOUND') message = 'Card not found';
-                else if (status === 'INVALID_STATUS' || status === 'UNKNOWN_ENUM') message = 'Invalid status value';
+                const message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to update status';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
     }
 
     getCardsByUserId(userId: number) {
-        return this.http.get<{ status: string, cards: any[] }>(`${this.API_ENDPOINT}/user/${userId}`).pipe(
+        return this.http.get<any[]>(`${this.API_ENDPOINT}/user/${userId}`).pipe(
             map(res => {
-                if (!Array.isArray(res.cards)) throw new Error('INVALID_RESPONSE');
-                return res.cards.map(c => this.mapCard(c));
+                if (!Array.isArray(res)) throw new Error('INVALID_RESPONSE');
+                return res.map(c => this.mapCard(c));
             }),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to load user cards';
-                if (status === 'UNAUTHORIZED') message = 'Session expired';
-                else if (status === 'USER_NOT_EXISTS') message = 'User doesnt exist';
+                const message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to load user cards';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -93,12 +79,7 @@ export class CardService {
                 return this.mapCard(res.card);
             }),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to load cards';
-                if (status === 'UNAUTHORIZED') message = 'Session expired';
-                else if (status === 'INVALID_ID') message = 'Invalid id';
-                else if (status === 'NOT_FOUND') message = 'Not found';
-                else if (status === 'FORBIDDEN') message = 'Forbidden';
+                const message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to load cards';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -110,5 +91,15 @@ export class CardService {
             expiryDate: new Date(card.expiryDate),
             createdAt: new Date(card.createdAt)
         };
+    }
+
+    private readErrorCode(status?: string): string | null {
+        if (status === 'FORBIDDEN_OPERATION') return 'Forbidden';
+        else if (status === 'APPUSER_NOT_FOUND') return 'User doesnt exist';
+        else if (status === 'ACCOUNT_NOT_FOUND') return 'Account not found';
+        else if (status === 'CARD_EXISTS') return 'Card already exists';
+        else if (status === 'CARD_NOT_FOUND') return 'Card not found';
+        else if (status === 'INVALID_STATUS' || status === 'UNKNOWN_ENUM') return 'Invalid status value';
+        else return null;
     }
 }

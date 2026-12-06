@@ -17,20 +17,14 @@ export class TransactionService {
 
     loadTransactions() {
         if (this.loaded) return EMPTY;
-        return this.http.get<{ status: string, transactions: any[] }>(`${this.API_ENDPOINT}/my`).pipe(
+        return this.http.get<any[]>(`${this.API_ENDPOINT}/my`).pipe(
             map(res => {
-                if (!Array.isArray(res?.transactions)) throw new Error('INVALID_RESPONSE');
-                return res.transactions.map(t => this.mapTransaction(t));
+                if (!Array.isArray(res)) throw new Error('INVALID_RESPONSE');
+                return res.map(t => this.mapTransaction(t));
             }),
             tap(transactions => {
                 this.transactionsSignal.set(transactions);
                 this.loaded = true;
-            }),
-            catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to load transactions';
-                if (status === 'UNAUTHORIZED') message = 'Session expired';
-                return throwError(() => new Error(message, { cause: err }));
             })
         );
     }
@@ -52,26 +46,16 @@ export class TransactionService {
                 return res.transactions.map(t => this.mapTransaction(t));
             }),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to fetch transactions';
-                if (status === 'INVALID_ID') message = 'Invalid id';
-                else if (status === 'ACCOUNT_NOT_FOUND') message = 'Account doesnt exist';
+                let message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to fetch transactions';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
     }
 
     transferFunds(fromAccId: number, toIban: string, amount: number, description: string | null) {
-        return this.http.post<{ status: string }>(`${this.API_ENDPOINT}/transfer`, { fromAccId, toIban, amount, description }).pipe(
+        return this.http.post<{ status: string }>(`${this.API_ENDPOINT}/transfer`, { fromAccountId: fromAccId, toIban, amount, description }).pipe(
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to transfer funds';
-                if (status === 'MISSING_DATA') message = 'Missing data';
-                else if (status === 'ACCOUNT_NOT_FOUND') message = 'Account not found';
-                else if (status === 'FORBIDDEN') message = 'Forbidden operation';
-                else if (status === 'SOURCE_ACCOUNT_CLOSED') message = 'Source account is closed';
-                else if (status === 'DESTINATION_ACCOUNT_CLOSED') message = 'Destination account is closed';
-                else if (status === 'INSUFFICIENT_FUNDS') message = 'Insufficient funds';
+                let message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to transfer funds';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -80,14 +64,7 @@ export class TransactionService {
     posPayout(fromAccId: number, toIban: string, amount: number, description: string | null) {
         return this.http.post<{ status: string }>(`${this.API_ENDPOINT}/pos`, { fromAccId, toIban, amount, description }).pipe(
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to do a POS payout';
-                if (status === 'MISSING_DATA') message = 'Missing data';
-                else if (status === 'ACCOUNT_NOT_FOUND') message = 'Account not found';
-                else if (status === 'FORBIDDEN') message = 'Forbidden operation';
-                else if (status === 'SOURCE_ACCOUNT_CLOSED') message = 'Source account is closed';
-                else if (status === 'DESTINATION_ACCOUNT_CLOSED') message = 'Destination account is closed';
-                else if (status === 'INSUFFICIENT_FUNDS') message = 'Insufficient funds';
+                let message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to do a POS payout';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -96,14 +73,7 @@ export class TransactionService {
     withdraw(accId: number, amount: number, description: string | null) {
         return this.http.post<{ status: string }>(`${this.API_ENDPOINT}/withdraw/${accId}`, { amount, description }).pipe(
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to withdraw funds';
-                if (status === 'INVALID_ID') message = 'Invalid account id';
-                else if (status === 'MISSING_DATA') message = 'Missing data';
-                else if (status === 'ACCOUNT_NOT_FOUND') message = 'Account not found';
-                else if (status === 'FORBIDDEN') message = 'Forbidden operation';
-                else if (status === 'ACCOUNT_CLOSED') message = 'Account is closed';
-                else if (status === 'INSUFFICIENT_FUNDS') message = 'Insufficient funds';
+                let message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to withdraw funds';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -112,13 +82,7 @@ export class TransactionService {
     deposit(accId: number, amount: number, description: string | null) {
         return this.http.post<{ status: string }>(`${this.API_ENDPOINT}/deposit/${accId}`, { amount, description }).pipe(
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to deposit funds';
-                if (status === 'INVALID_ID') message = 'Invalid account id';
-                else if (status === 'MISSING_DATA') message = 'Missing data';
-                else if (status === 'ACCOUNT_NOT_FOUND') message = 'Account not found';
-                else if (status === 'FORBIDDEN') message = 'Forbidden operation';
-                else if (status === 'ACCOUNT_CLOSED') message = 'Account is closed';
+                let message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to deposit funds';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -130,5 +94,13 @@ export class TransactionService {
             amount: Number(t.amount),
             timestamp: new Date(t.timestamp)
         };
+    }
+
+    private readErrorCode(status?: string): string | null {
+        if (status === 'ACCOUNT_NOT_FOUND') return 'Account not found';
+        else if (status === 'FORBIDDEN_OPERATION') return 'Forbidden operation';
+        else if (status === 'INSUFFICIENT_FUNDS') return 'Insufficient funds';
+        else if (status === 'ACCOUNT_NOT_ACTIVE') return 'Account is not active';
+        else return null;
     }
 }

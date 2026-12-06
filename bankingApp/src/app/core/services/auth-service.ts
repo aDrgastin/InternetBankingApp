@@ -29,12 +29,11 @@ export class AuthService {
 
     login(username: string, password: string) {
         return this.http.post<AuthResponse>(`${this.API_ENDPOINT}/login`, { username, password }, { withCredentials: true }).pipe(
-            map(res => {
-                return {
+            map(res => ({
                     token: res.accessToken,
                     user: this.mapUser(res.user)
-                };
-            }),
+                })
+            ),
             tap(res => {
                 this.accessToken = res.token;
                 this.currentUser.set(res.user);
@@ -47,13 +46,7 @@ export class AuthService {
             catchError((err: HttpErrorResponse) => {
                 const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
-                if (status === 'INVALID_CREDENTIALS') {
-                    console.error('Invalid credentials:', err);
-                    message = 'Invalid credentials';
-                } else if (status === 'MISSING_CREDENTIALS') {
-                    console.error('Missing credentials:', err);
-                    message = 'Please fill in all fields';
-                }
+                if (status === 'INVALID_CREDENTIALS') message = 'Invalid credentials';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -106,12 +99,9 @@ export class AuthService {
                 this.cardService.loadCards()
             ])),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.errorCode;
-                if (status === 'INVALID_REFRESH_TOKEN') {
+                if (err.error?.errorCode === 'INVALID_REFRESH_TOKEN') {
                     console.debug('No active session');
-                } else {
-                    console.error('Auto-login failed:', status);
-                }
+                } else console.error('Auto-login failed:', err.status, err.error?.errorCode);
                 this.clearSession();
                 return EMPTY;
             })
@@ -133,13 +123,7 @@ export class AuthService {
             }), catchError((err: HttpErrorResponse) => {
                 const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
-                if (status === 'APPUSER_EXISTS') {
-                    console.error('User already exists:', err);
-                    message = 'User already exists';
-                } else if (status === 'MISSING_CREDENTIALS') {
-                    console.error('Missing credentials:', err);
-                    message = 'Please fill in all fields';
-                }
+                if (status === 'APPUSER_EXISTS') message = 'User already exists';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -156,16 +140,7 @@ export class AuthService {
             catchError((err: HttpErrorResponse) => {
                 const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
-                if (status === 'APPUSER_NOT_FOUND') {
-                    console.error('User not found:', err);
-                    message = 'User not found';
-                } else if (status === 'MISSING_DATA') {
-                    console.error('Missing data:', err);
-                    message = 'Please fill in all fields';
-                } else if (status === 'PIN_EXISTS') {
-                    console.error('Pin exists:', err);
-                    message = 'Pin is already used';
-                }
+                if (status === 'APPUSER_NOT_FOUND') message = 'User not found';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -176,10 +151,7 @@ export class AuthService {
             catchError((err: HttpErrorResponse) => {
                 const status = err.error?.errorCode;
                 let message = 'Failed to change password';
-                if (status === 'INVALID_ID') message = 'Invalid id';
-                else if (status === 'MISSING_DATA') message = 'Please fill in all fields';
-                else if (status === 'USER_NOT_FOUND') message = 'User not found';
-                else if (status === 'WRONG_PASSWORD') message = 'Wrong password';
+                if (status === 'APPUSER_NOT_FOUND') message = 'User not found';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -190,15 +162,6 @@ export class AuthService {
             map(res => {
                 if (!Array.isArray(res)) throw new Error('INVALID_RESPONSE');
                 return res.map(u => this.mapUser(u));
-            }),
-            catchError(err => {
-                const status = err.error?.errorCode;
-                let message = 'An unexpected error occured';
-                if (status === 'INVALID_RESPONSE') {
-                    console.error('Unexpected API response:', err);
-                    message = 'Unexpected response';
-                }
-                return throwError(() => new Error(message, { cause: err }));
             })
         );
     }

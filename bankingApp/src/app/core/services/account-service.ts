@@ -17,20 +17,14 @@ export class AccountService {
 
     loadAccounts() {
         if (this.loaded) return EMPTY;
-        return this.http.get<{ status: string, accounts: any[] }>(`${this.API_ENDPOINT}/my`).pipe(
+        return this.http.get<any[]>(`${this.API_ENDPOINT}/my`).pipe(
             map(res => {
-                if (!Array.isArray(res?.accounts)) throw new Error('INVALID_RESPONSE');
-                return res.accounts.map(acc => this.mapAccount(acc));
+                if (!Array.isArray(res)) throw new Error('INVALID_RESPONSE');
+                return res.map(acc => this.mapAccount(acc));
             }),
             tap(accounts => {
                 this.accountsSignal.set(accounts);
                 this.loaded = true;
-            }),
-            catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to load accounts';
-                if (status === 'UNAUTHORIZED') message = 'Session expired';
-                return throwError(() => new Error(message, { cause: err }));
             })
         );
     }
@@ -45,18 +39,13 @@ export class AccountService {
         return this.loadAccounts();
     }
 
-    createAccount(userId: number, type: string) {
-        return this.http.post<{ status: string, account: Account }>(this.API_ENDPOINT, { userId, type }).pipe(
+    createAccount(ownerId: number, type: string) {
+        return this.http.post<Account>(this.API_ENDPOINT, { ownerId: ownerId, type }).pipe(
             map(res => {
-                return this.mapAccount(res.account);
+                return this.mapAccount(res);
             }),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to load accounts';
-                if (status === 'UNAUTHORIZED') message = 'Session expired';
-                else if (status === 'MISSING_ID' || status === 'MISSING_TYPE') message = 'Missing data';
-                else if (status === 'UNKNOWN_ENUM') message = 'Invalid account type';
-                else if (status === 'ACCOUNT_EXISTS') message = 'Account already exists';
+                const message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to create account';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -65,28 +54,20 @@ export class AccountService {
     updateAccountStatus(accountId: number, status: 'ACTIVE' | 'CLOSED') {
         return this.http.patch<{ status: string }>(`${this.API_ENDPOINT}/${accountId}/status`, { status }).pipe(
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to update account status';
-                if (status === 'UNAUTHORIZED') message = 'Session expired';
-                else if (status === 'INVALID_ID') message = 'Invalid id';
-                else if (status === 'MISSING_STATUS') message = 'Missing status';
-                else if (status === 'UNKNOWN_STATUS') message = 'Unknown status';
+                const message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to update account status';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
     }
 
     getAccountsByUserId(userId: number) {
-        return this.http.get<{ status: string, accounts: any[] }>(`${this.API_ENDPOINT}/user/${userId}`).pipe(
+        return this.http.get<any[]>(`${this.API_ENDPOINT}/user/${userId}`).pipe(
             map(res => {
-                if (!Array.isArray(res.accounts)) throw new Error('INVALID_RESPONSE');
-                return res.accounts.map(a => this.mapAccount(a));
+                if (!Array.isArray(res)) throw new Error('INVALID_RESPONSE');
+                return res.map(a => this.mapAccount(a));
             }),
             catchError((err: HttpErrorResponse) => {
-                const status = err.error?.status;
-                let message = 'Failed to load accounts';
-                if (status === 'UNAUTHORIZED') message = 'Session expired';
-                else if (status === 'INVALID_ID') message = 'Invalid id';
+                const message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to load accounts';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
@@ -98,5 +79,13 @@ export class AccountService {
             balance: Number(acc.balance),
             createdAt: new Date(acc.createdAt)
         };
+    }
+
+    private readErrorCode(status?: string): string | null {
+        if (status === 'UNKNOWN_STATUS') return 'Unknown status';
+        else if (status === 'APPUSER_NOT_FOUND') return 'User not found';
+        else if (status === 'UNKNOWN_ENUM' || status === 'ACCOUNTTYPE_NOT_FOUND') return 'Invalid account type';
+        else if (status === 'ACCOUNT_EXISTS') return 'Account already exists';
+        else return null;
     }
 }

@@ -36,7 +36,7 @@ export class TransferForm {
                 this.loading.set(false);
             },
             error: (err: Error) => {
-                console.error('Error while transfering funds:', err);
+                console.error('Error while transfering funds:', err.cause);
                 this.errorMsg.set(err.message);
                 this.loading.set(false);
             }
