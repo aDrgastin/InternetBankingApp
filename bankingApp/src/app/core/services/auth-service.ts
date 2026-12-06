@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { catchError, EMPTY, finalize, forkJoin, map, Observable, shareReplay, switchMap, tap, throwError } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, map, Observable, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { User } from '../models/user';
 import { AuthResponse } from '../models/auth-response';
 import { AccountService } from './account-service';
@@ -38,11 +38,7 @@ export class AuthService {
                 this.accessToken = res.token;
                 this.currentUser.set(res.user);
             }),
-            switchMap(() => forkJoin([
-                this.accountService.loadAccounts(),
-                this.transactionService.loadTransactions(),
-                this.cardService.loadCards()
-            ])),
+            switchMap(() => this.loadUserData()),
             catchError((err: HttpErrorResponse) => {
                 const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
@@ -93,11 +89,7 @@ export class AuthService {
                 this.currentUser.set(user);
                 console.debug('Auto-logged in as', user.username);
             }),
-            switchMap(() => forkJoin([
-                this.accountService.loadAccounts(),
-                this.transactionService.loadTransactions(),
-                this.cardService.loadCards()
-            ])),
+            switchMap(() => this.loadUserData()),
             catchError((err: HttpErrorResponse) => {
                 if (err.error?.errorCode === 'INVALID_REFRESH_TOKEN') {
                     console.debug('No active session');
@@ -171,5 +163,16 @@ export class AuthService {
             ...user,
             createdAt: new Date(user.createdAt)
         };
+    }
+
+    private loadUserData() {
+        return forkJoin([
+            this.accountService.loadAccounts(),
+            this.transactionService.loadTransactions(),
+            this.cardService.loadCards()
+        ]).pipe(catchError(err => {
+            console.error('Failed to load user data:', err);
+            return of(null);
+        }));
     }
 }
