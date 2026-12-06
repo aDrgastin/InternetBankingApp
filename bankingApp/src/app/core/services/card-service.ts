@@ -59,6 +59,19 @@ export class CardService {
         );
     }
 
+    createCard(accountId: number, type: string) {
+        return this.http.post<Card>(`${this.API_ENDPOINT}`, { accountId, type }).pipe(
+            map(res => {
+                if (!res) throw new Error('INVALID_RESPONSE');
+                return this.mapCard(res);
+            }),
+            catchError((err: HttpErrorResponse) => {
+                const message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to create a card';
+                return throwError(() => new Error(message, { cause: err }));
+            })
+        )
+    }
+
     getCardsByUserId(userId: number) {
         return this.http.get<any[]>(`${this.API_ENDPOINT}/user/${userId}`).pipe(
             map(res => {

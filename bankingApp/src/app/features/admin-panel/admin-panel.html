@@ -86,17 +86,23 @@
                                     @if (expandedUserId() === user.id) {
                                         <tr class="sub-row">
                                             <td colspan="7" class="p-0">
-                                                <div class="sub-panel p-2">
+                                                <div class="sub-panel p-3">
 
                                                     <div class="sub-panel__header mb-2">
                                                         <span class="sub-panel__title">
                                                             <i class="fa-solid fa-building-columns me-2" style="color: #117eeb;"></i>
                                                             {{ user.firstName }} {{ user.lastName }}'s Accounts
                                                         </span>
-                                                        <button type="button" class="btn btn-sm btn-primary"
+                                                        <div>
+                                                            <button type="button" class="btn btn-sm btn-primary me-2"
                                                             (click)="showCreateAccForUser.set(showCreateAccForUser() === user.id ? null : user.id)">
-                                                            <i class="fa-solid fa-plus me-1"></i>Create Account
-                                                        </button>
+                                                                <i class="fa-solid fa-plus me-1"></i>Create Account
+                                                            </button>
+                                                            <button type="button" class="btn btn-sm btn-primary"
+                                                                (click)="showCreateCardForUser.set(showCreateCardForUser() === user.id ? null : user.id)">
+                                                                <i class="fa-solid fa-plus me-1"></i>Create Card
+                                                            </button>
+                                                        </div>
                                                     </div>
 
                                                     @if (showCreateAccForUser() === user.id) {
@@ -116,6 +122,47 @@
                                                                     <button type="button" class="btn btn-sm btn-outline-secondary"
                                                                     (click)="showCreateAccForUser.set(null)">Cancel</button>
                                                                 </div>
+                                                                @if (createAccError()) {
+                                                                    <div class="inline-alert inline-alert--error mb-2">
+                                                                        <i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i> {{ createAccError() }}
+                                                                    </div>
+                                                                }
+                                                            </form>
+                                                        </div>
+                                                    }
+                                                    @if (showCreateCardForUser() === user.id) {
+                                                        <div class="inline-form">
+                                                            <form [formGroup]="createCardForm" (ngSubmit)="submitCreateCard()"
+                                                                class="d-flex align-items-end gap-3 flex-wrap">
+                                                                <div style="min-width: 180px;">
+                                                                    <div class="form-group mb-1">
+                                                                        <label class="form-label small mb-1" for="account-select">Account</label>
+                                                                        <select class="form-select form-select-sm" id="account-select" formControlName="accountId">
+                                                                            <option selected [value]="null">Choose</option>
+                                                                            @for (acc of userAccounts()[user.id]; track acc.id) {
+                                                                                <option [value]="acc.id">{{ acc.iban }}</option>
+                                                                            }
+                                                                        </select>
+                                                                    </div>
+                                                                    <div class="form-group">
+                                                                        <label class="form-label small mb-1" for="card-type">Card Type</label>
+                                                                        <select class="form-select form-select-sm" id="card-type" formControlName="type">
+                                                                            <option value="DEBIT">Debit</option>
+                                                                            <option value="CREDIT">Credit</option>
+                                                                        </select>
+                                                                    </div>
+                                                                </div>
+                                                                <div class="d-flex gap-2">
+                                                                    <button type="submit" class="btn btn-sm btn-primary"
+                                                                    [disabled]="createCardForm.invalid">Create</button>
+                                                                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                                    (click)="showCreateCardForUser.set(null)">Cancel</button>
+                                                                </div>
+                                                                @if (createCardError()) {
+                                                                    <div class="inline-alert inline-alert--error mb-2">
+                                                                        <i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i> {{ createCardError() }}
+                                                                    </div>
+                                                                }
                                                             </form>
                                                         </div>
                                                     }

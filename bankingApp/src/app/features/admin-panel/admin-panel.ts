@@ -12,7 +12,7 @@ import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 import { IbanPipe } from '../../shared/pipes/iban-pipe';
 import { CardNoPipe } from '../../shared/pipes/card-no-pipe';
 import { TxDirectionPipe } from '../../shared/pipes/tx-direction-pipe';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import AuditEntry from './audit-entry';
 import { map } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -56,6 +56,9 @@ export class AdminPanel implements OnInit {
     protected userSearch = signal('');
     protected accStatusFilter = signal<'ALL' | 'ACTIVE' | 'CLOSED'>('ALL');
     protected showCreateAccForUser = signal<number | null>(null);
+    protected createAccError = signal<string | null>(null);
+    protected showCreateCardForUser = signal<number | null>(null);
+    protected createCardError = signal<string | null>(null);
     protected expandLoading = signal(false);
 
     protected depositLoading = signal(false);
@@ -90,6 +93,10 @@ export class AdminPanel implements OnInit {
 
     protected createAccForm = new FormGroup({
         type: new FormControl<'CHECKING' | 'SAVINGS'>('CHECKING', { nonNullable: true }),
+    });
+    protected createCardForm = new FormGroup({
+        accountId: new FormControl<number | null>(null, { nonNullable: true }),
+        type: new FormControl<'DEBIT' | 'CREDIT'>('DEBIT', { nonNullable: true }),
     });
     protected depositForm = new FormGroup({
         accountId:   new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(1)] }),
@@ -272,7 +279,26 @@ export class AdminPanel implements OnInit {
                     })
                 );
             },
-            error: (err: Error) => console.error(err.cause),
+            error: (err: HttpErrorResponse) => {
+                this.createAccError.set(err.error?.detail);
+                console.error('Error while creating an account:', err);
+            }
+        });
+    }
+
+    protected submitCreateCard(): void {
+        if (this.createCardForm.invalid) return;
+        const { accountId, type } = this.createCardForm.getRawValue();
+        if (!accountId) return;
+        this.cardService.createCard(accountId, type).subscribe({
+            next: () => {
+                this.showCreateCardForUser.set(null);
+                this.createCardForm.reset({ accountId: null, type: 'DEBIT' });
+            },
+            error: (err: HttpErrorResponse) => {
+                this.createCardError.set(err.error?.detail);
+                console.error('Error while creating a card:', err);
+            }
         });
     }
 
@@ -293,7 +319,9 @@ export class AdminPanel implements OnInit {
     protected toggleCardStatus(cardId: number, currentStatus: string): void {
         const newStatus = currentStatus === 'ACTIVE' ? 'BLOCKED' : 'ACTIVE';
         this.cardService.updateCardStatus(cardId, newStatus).subscribe({
-            next: updated => this.cards.update(cs => cs.map(c => c.id === cardId ? updated : c)),
+            next: updated => {
+                this.cards.update(cs => cs.map(c => c.id === cardId ? updated : c));
+            },
             error: (err: Error) => console.error(err.cause),
         });
     }

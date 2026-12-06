@@ -78,7 +78,7 @@ export class Cards {
                 this.cancelAction();
             },
             error: (err) => {
-                console.error('Error while updating card status:', err);
+                console.error('Error while updating card status:', err.cause);
                 this.cancelAction();
             }
         });
