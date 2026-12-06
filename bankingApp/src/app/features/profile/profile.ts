@@ -15,7 +15,7 @@ export class Profile {
 
     protected user = this.authService.user;
     protected editMode: boolean = false;
-    protected editedUser: User = { ...this.user() ?? { id: 0, pin: '', username: '', firstName: '', lastName: '', email: '', role: 'USER', createdAt: new Date } };
+    protected editedUser: User = { ...this.user() ?? { id: 0, pin: '', username: '', firstName: '', lastName: '', email: '', roles: ['ROLE_USER'], createdAt: new Date } };
     protected passwordChange = {
         currentPassword: '',
         newPassword: '',
@@ -29,13 +29,12 @@ export class Profile {
 
     toggleEditMode() {
         if (this.editMode) {
-            this.editedUser = { ...this.user() ?? { id: 0, pin: '', username: '', firstName: '', lastName: '', email: '', role: 'USER', createdAt: new Date } };
+            this.editedUser = { ...this.user() ?? { id: 0, pin: '', username: '', firstName: '', lastName: '', email: '', roles: ['ROLE_USER'], createdAt: new Date } };
         }
         this.editMode = !this.editMode;
     }
 
     saveProfile() {
-        console.log('Saving profile:', this.editedUser);
         this.authService.updateUser(this.editedUser).subscribe({
             next: () => {
                 alert('Profile updated successfully!');
@@ -84,12 +83,21 @@ export class Profile {
         };
     }
 
+    mapRoleNames(): string {
+        const roleMap: { [key: string]: string } = {
+            'ROLE_ADMIN': 'Admin',
+            'ROLE_MOD': 'Moderator',
+            'ROLE_USER': 'User'
+        };
+        return roleMap[this.user()?.roles[0] ?? 'ROLE_USER'] || 'User';
+    }
+
     getRoleBadgeClass(): string {
         const roleMap: { [key: string]: string } = {
-            'ADMIN': 'bg-danger',
-            'MOD': 'bg-warning',
-            'USER': 'bg-primary'
+            'ROLE_ADMIN': 'bg-danger',
+            'ROLE_MOD': 'bg-warning',
+            'ROLE_USER': 'bg-primary'
         };
-        return roleMap[this.user()?.role ?? 'USER'] || 'bg-secondary';
+        return roleMap[this.user()?.roles[0] ?? 'ROLE_USER'] || 'bg-secondary';
     }
 }
