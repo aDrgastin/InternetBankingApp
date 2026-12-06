@@ -1,5 +1,7 @@
 package com.adrgastin.banking.audit;
 
+import com.fasterxml.jackson.annotation.JsonRawValue;
+
 import java.time.LocalDateTime;
 
 public record AuditLogDTO(
@@ -8,8 +10,8 @@ public record AuditLogDTO(
         AuditAction action,
         Integer recordId,
         String changedBy,
-        String oldData,
-        String newData,
+        @JsonRawValue String oldData,
+        @JsonRawValue String newData,
         LocalDateTime changedAt
 ) {
     public static AuditLogDTO from(AuditLogView view) {

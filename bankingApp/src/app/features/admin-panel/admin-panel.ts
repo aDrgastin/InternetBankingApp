@@ -206,24 +206,23 @@ export class AdminPanel implements OnInit {
     protected loadAuditLog(page = 1) {
         this.auditLoading.set(true);
         this.auditError.set(null);
-        this.http.get<PagedResponse>(`${environment.API_URL}/api/audit?page=${page}&limit=${this.auditLimit()}`).pipe(
+        this.http.get<PagedResponse<any>>(`${environment.API_URL}/api/audit`, { params: { page: page - 1, size: this.auditLimit() } }).pipe(
             map(res => {
-                if (!Array.isArray(res.data)) throw new Error('INVALID_RESPONSE');
                 return {
-                    data: res.data.map(ae => ({
+                    ...res,
+                    content: res.content.map(ae => ({
                         ...ae,
                         changedAt: new Date(ae.changedAt),
                         oldData: ae.oldData ? JSON.stringify(ae.oldData, null, 2) : null,
                         newData : ae.newData ? JSON.stringify(ae.newData, null, 2) : null
-                    })),
-                    pagination: { page: res.pagination.page, totalPages: res.pagination.totalPages }
+                    })) as AuditEntry[]
                 }
             })
         ).subscribe({
             next: res => {
-                this.auditLogs.set(res.data);
-                this.auditPage.set(res.pagination.page);
-                this.auditTotalPages.set(res.pagination.totalPages);
+                this.auditLogs.set(res.content);
+                this.auditPage.set(res.number + 1);
+                this.auditTotalPages.set(res.totalPages);
                 this.auditLoading.set(false);
             },
             error: (err: Error) => {

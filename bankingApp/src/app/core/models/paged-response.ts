@@ -1,9 +1,7 @@
-export default interface PagedResponse {
-    status: string;
-    data: any[];
-    pagination: {
-        page: number,
-        total: number,
-        totalPages: number
-    };
+export default interface PagedResponse<T> {
+    content: T[];
+    number: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
 }
