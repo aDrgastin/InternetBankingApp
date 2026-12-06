@@ -16,11 +16,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         catchError((err: HttpErrorResponse) => {
             if (err.status !== 401) return throwError(() => err);
             return authService.refreshToken().pipe(
-                switchMap(res => next(withToken(res.accessToken))),
                 catchError(refreshErr => {
                     authService.clearSession();
                     return throwError(() => refreshErr);
-                })
+                }),
+                switchMap(res => next(withToken(res.accessToken)))
             );
         })
     );
