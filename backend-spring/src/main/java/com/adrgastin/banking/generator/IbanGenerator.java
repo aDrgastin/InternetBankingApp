@@ -42,7 +42,7 @@ public class IbanGenerator {
         String rearranged = bban + COUNTRY_CODE + "00";
         StringBuilder numeric = new StringBuilder();
         for (char c : rearranged.toCharArray()) {
-            numeric.append(Character.isDigit(c) ? c : Character.getNumericValue(c));
+            numeric.append(Character.digit(c, 36));
         }
         BigInteger remainder = new BigInteger(numeric.toString()).mod(BigInteger.valueOf(97));
         int checkDigits = 98 - remainder.intValue();

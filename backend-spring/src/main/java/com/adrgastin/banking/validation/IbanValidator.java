@@ -23,7 +23,7 @@ public class IbanValidator implements ConstraintValidator<Iban, String> {
         String rearranged = iban.substring(4) + iban.substring(0, 4);
         StringBuilder numeric =  new StringBuilder();
         for (char c : rearranged.toCharArray()) {
-            numeric.append(Character.isDigit(c) ? c : Character.getNumericValue(c));
+            numeric.append(Character.digit(c, 36));
         }
         BigInteger value =  new BigInteger(numeric.toString());
         return value.mod(BigInteger.valueOf(97)).intValue() == 1;
