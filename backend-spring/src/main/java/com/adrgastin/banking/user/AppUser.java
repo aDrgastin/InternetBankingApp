@@ -34,7 +34,7 @@ public class AppUser {
     private String username;
 
     @Column(name = "password_hash", nullable = false)
-    private String password;
+    private String passwordHash;
 
     @Column(name = "first_name", nullable = false)
     private String firstName;

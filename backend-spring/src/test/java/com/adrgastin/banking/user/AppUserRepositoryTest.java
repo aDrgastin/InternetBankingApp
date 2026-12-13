@@ -22,7 +22,7 @@ public class AppUserRepositoryTest extends AbstractRepositoryTest {
             AppUser user = new AppUser();
             user.setPin("12345678901");
             user.setUsername("Pero");
-            user.setPassword("password");
+            user.setPasswordHash("password");
             user.setFirstName("Pero");
             user.setLastName("Perić");
             user.setEmail("pperic@mail.com");

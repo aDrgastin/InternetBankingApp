@@ -18,7 +18,7 @@ public class AppUserDetails implements UserDetails {
     public AppUserDetails(AppUser user, Collection<? extends GrantedAuthority> authorities) {
         this.id = user.getId();
         this.username = user.getUsername();
-        this.password = user.getPassword();
+        this.password = user.getPasswordHash();
         this.authorities = authorities;
     }
 

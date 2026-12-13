@@ -81,7 +81,7 @@ public class AuthService {
         AppUser user = new AppUser();
         user.setPin(request.pin());
         user.setUsername(request.username());
-        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
         user.setEmail(request.email());
