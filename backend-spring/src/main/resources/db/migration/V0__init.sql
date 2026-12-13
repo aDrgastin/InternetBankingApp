@@ -143,28 +143,42 @@ CREATE TABLE IF NOT EXISTS card (
 DELIMITER $$
 CREATE TRIGGER `trg_app_user_insert` AFTER INSERT ON `app_user` FOR EACH ROW
 BEGIN
-    INSERT INTO audit_log(table_name, action, record_id, new_data) VALUES('app_user', 'INSERT', NEW.id, JSON_OBJECT(
-        'pin', NEW.pin,
-        'username', NEW.username,
-        'firstName', NEW.first_name,
-        'lastName', NEW.last_name,
-        'email', NEW.email
+    INSERT INTO audit_log(table_name, action, record_id, changed_by, new_data) VALUES('app_user', 'INSERT', NEW.id, NEW.id, JSON_OBJECT(
+        'registered', TRUE
     ));
 END$$
 
-CREATE TRIGGER `trg_app_user_info_update` AFTER UPDATE ON `app_user` FOR EACH ROW
+
+CREATE TRIGGER `trg_app_user_update` AFTER UPDATE ON `app_user` FOR EACH ROW
 BEGIN
-    INSERT INTO audit_log(table_name, action, record_id, changed_by, old_data, new_data) VALUES('app_user', 'INSERT', NEW.id, @session_user_id, JSON_OBJECT(
-        'pin', OLD.pin,
-        'username', OLD.username,
-        'first_name', OLD.first_name,
-        'last_name', OLD.last_name,
-        'email', OLD.email), JSON_OBJECT(
-        'pin', NEW.pin,
-        'username', NEW.username,
-        'first_name', NEW.first_name,
-        'last_name', NEW.last_name,
-        'email', NEW.email
+    IF OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL THEN
+        INSERT INTO audit_log(table_name, action, record_id, changed_by, new_data) VALUES ('app_user', 'DELETE', NEW.id, @session_user_id, JSON_OBJECT(
+            'deleted_at', NEW.deleted_at
+        ));
+    ELSEIF NOT (OLD.username <=> NEW.username AND OLD.first_name <=> NEW.first_name AND OLD.last_name <=> NEW.last_name AND OLD.email <=> NEW.email AND OLD.pin <=> NEW.pin AND OLD.password_hash <=> NEW.password_hash) THEN
+        INSERT INTO audit_log(table_name, action, record_id, changed_by, new_data) VALUES ('app_user', 'UPDATE', NEW.id, @session_user_id, JSON_OBJECT(
+            'usernameChanged', NOT (OLD.username <=> NEW.username),
+            'nameChanged', NOT (OLD.first_name <=> NEW.first_name AND OLD.last_name <=> NEW.last_name),
+            'emailChanged', NOT (OLD.email <=> NEW.email),
+            'pinChanged', NOT (OLD.pin <=> NEW.pin),
+            'passwordChanged', NOT (OLD.password_hash <=> NEW.password_hash)
+        ));
+    END IF;
+END$$
+
+
+CREATE TRIGGER `trg_user_role_insert` AFTER INSERT ON `user_role` FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log(table_name, action, record_id, changed_by, new_data) VALUES ('user_role', 'INSERT', NEW.user_id, @session_user_id, JSON_OBJECT(
+        'role', (SELECT name FROM role WHERE id = NEW.role_id)
+    ));
+END$$
+
+
+CREATE TRIGGER `trg_user_role_delete` AFTER DELETE ON `user_role` FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log(table_name, action, record_id, changed_by, old_data) VALUES ('user_role', 'DELETE', OLD.user_id, @session_user_id, JSON_OBJECT(
+        'role', (SELECT name FROM role WHERE id = OLD.role_id)
     ));
 END$$
 
@@ -173,7 +187,8 @@ CREATE TRIGGER `trg_account_insert` AFTER INSERT ON `account` FOR EACH ROW
 BEGIN
     INSERT INTO audit_log(table_name, action, record_id, changed_by, new_data) VALUES ('account', 'INSERT', NEW.id, @session_user_id, JSON_OBJECT(
         'iban', NEW.iban,
-        'balance', NEW.balance
+        'balance', NEW.balance,
+        'status', NEW.status
     ));
 END$$
 
@@ -194,6 +209,7 @@ CREATE TRIGGER `trg_transaction_insert` AFTER INSERT ON `transaction` FOR EACH R
 BEGIN
     INSERT INTO audit_log(table_name, action, record_id, changed_by, new_data) VALUES('transaction', 'INSERT', NEW.id, @session_user_id, JSON_OBJECT(
         'reference', NEW.reference,
+        'type', (SELECT name FROM transaction_type WHERE id = NEW.type_id),
         'amount', NEW.amount,
         'status', NEW.status,
         'fromIban', NEW.from_iban,
@@ -205,16 +221,36 @@ END$$
 CREATE TRIGGER `trg_card_insert` AFTER INSERT ON `card` FOR EACH ROW
 BEGIN
     INSERT INTO audit_log(table_name, action, record_id, changed_by, new_data) VALUES('card', 'INSERT', NEW.id, @session_user_id, JSON_OBJECT(
-        'card_number', NEW.card_number,
-        'card_type', NEW.card_type,
-        'expiry_date', NEW.expiry_date
+        'cardNumber', CONCAT('**** **** **** ', RIGHT(NEW.card_number, 4)),
+        'cardType', NEW.card_type,
+        'expiryDate', NEW.expiry_date
     ));
 END$$
 
 
 CREATE TRIGGER `trg_card_update` AFTER UPDATE ON `card` FOR EACH ROW
 BEGIN
-    INSERT INTO audit_log(table_name, action, record_id, changed_by, old_data, new_data) VALUES('card', 'UPDATE', NEW.id, @session_user_id, JSON_OBJECT('status', OLD.status), JSON_OBJECT('status', NEW.status));
+    IF OLD.status <> NEW.status THEN
+        INSERT INTO audit_log(table_name, action, record_id, changed_by, old_data, new_data) VALUES ('card', 'UPDATE', NEW.id, @session_user_id, JSON_OBJECT('status', OLD.status), JSON_OBJECT('status', NEW.status));
+    END IF;
+END$$
+
+
+CREATE TRIGGER `trg_audit_log_no_update` BEFORE UPDATE ON `audit_log` FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_log is append-only!';
+END$$
+
+
+CREATE TRIGGER `trg_audit_log_no_delete` BEFORE DELETE ON `audit_log` FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_log is append-only!';
+END$$
+
+
+CREATE TRIGGER `trg_transaction_no_delete` BEFORE DELETE ON `transaction` FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'transaction is append-only!';
 END$$
 
 DELIMITER ;
