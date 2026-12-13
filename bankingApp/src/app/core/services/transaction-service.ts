@@ -40,10 +40,10 @@ export class TransactionService {
     }
 
     getTransactionsByAccId(accId: number) {
-        return this.http.get<{ status: string, transactions: any[] }>(`${this.API_ENDPOINT}/account/${accId}`).pipe(
+        return this.http.get<any[]>(`${this.API_ENDPOINT}/account/${accId}`).pipe(
             map(res => {
-                if (!Array.isArray(res.transactions)) throw new Error('INVALID_RESPONSE');
-                return res.transactions.map(t => this.mapTransaction(t));
+                if (!Array.isArray(res)) throw new Error('INVALID_RESPONSE');
+                return res.map(t => this.mapTransaction(t));
             }),
             catchError((err: HttpErrorResponse) => {
                 let message = this.readErrorCode(err.error?.errorCode) ?? 'Failed to fetch transactions';
