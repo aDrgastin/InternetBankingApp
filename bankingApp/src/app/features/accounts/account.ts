@@ -5,5 +5,4 @@ export interface Account {
     status: 'ACTIVE' | 'CLOSED';
     type: string;
     createdAt: Date;
-    userId?: number;
 }
