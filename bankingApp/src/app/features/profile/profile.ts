@@ -3,6 +3,7 @@ import { AuthService } from '../../core/services/auth-service';
 import { User } from '../../core/models/user';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-profile',
@@ -12,6 +13,7 @@ import { DatePipe } from '@angular/common';
 })
 export class Profile {
     private readonly authService = inject(AuthService);
+    private readonly router = inject(Router);
 
     protected user = this.authService.user;
     protected editMode: boolean = false;
@@ -61,11 +63,13 @@ export class Profile {
             this.errorMsg.set('Passwords do not match');
             return;
         }
-        this.authService.changePassword(this.user()?.id ?? 0, this.passwordChange.currentPassword, this.passwordChange.newPassword).subscribe({
+        this.authService.changePassword(this.passwordChange.currentPassword, this.passwordChange.newPassword).subscribe({
             next: () => {
                 this.resetPasswordForm();
                 this.showPasswordSection.set(false);
                 alert('Password changed successfully!');
+                this.authService.clearSession();
+                this.router.navigate(['/login']);
             },
             error: (err: Error) => {
                 console.error('Error while changing password:', err.cause);

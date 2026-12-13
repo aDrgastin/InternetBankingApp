@@ -133,17 +133,20 @@ export class AuthService {
                 const status = err.error?.errorCode;
                 let message = 'An unexpected error occured';
                 if (status === 'APPUSER_NOT_FOUND') message = 'User not found';
+                else if (status === 'USERNAME_EXISTS') message = 'Username is already taken';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
     }
 
-    changePassword(userId: number, currentPassword: string, newPassword: string) {
-        return this.http.patch<{ status: string }>(`${this.API_ENDPOINT}/${userId}/password`, { currentPassword, newPassword }).pipe(
+    changePassword(currentPassword: string, newPassword: string) {
+        return this.http.patch<void>(`${environment.API_URL}/api/users/me/password`, { currentPassword, newPassword }).pipe(
             catchError((err: HttpErrorResponse) => {
                 const status = err.error?.errorCode;
                 let message = 'Failed to change password';
                 if (status === 'APPUSER_NOT_FOUND') message = 'User not found';
+                else if (status === 'WRONG_PASSWORD') message = 'Wrong current password';
+                else if (status === 'PASSWORD_UNCHANGED') message = 'New password cannot be the same as old password';
                 return throwError(() => new Error(message, { cause: err }));
             })
         );
