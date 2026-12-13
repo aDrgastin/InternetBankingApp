@@ -62,8 +62,8 @@ public class TransactionService {
         Account from = fromAccount.getId().equals(lowerId) ? first : second;
         Account to = fromAccount.getId().equals(lowerId) ? second : first;
 
-        if (from.getStatus() != AccountStatus.ACTIVE) throw new AccountNotActiveException("Account not active: " + from.getId());
-        if (to.getStatus() != AccountStatus.ACTIVE) throw new AccountNotActiveException("Account not active: " + to.getId());
+        if (from.getStatus() != AccountStatus.ACTIVE) throw new BusinessRuleViolationException("SOURCE_ACCOUNT_NOT_ACTIVE", "Source account not active");
+        if (to.getStatus() != AccountStatus.ACTIVE) throw new BusinessRuleViolationException("DESTINATION_UNAVAILABLE", "Transfer to this account is not possible");
         if (from.getBalance().compareTo(command.amount()) < 0) throw new InsufficientFundsException("Insufficient funds: " + from.getId());
 
         entityManager.createNativeQuery("SET @session_user_id = :userId")
@@ -93,11 +93,11 @@ public class TransactionService {
     public TransactionDTO posPayout(PosPayoutCommand command, Integer requestingUserId) {
         Card card = cardRepository.findByCardNumber(command.cardNumber())
                 .orElseThrow(() -> new ResourceNotFoundException("Card", command.cardNumber()));
-        if (card.getStatus() != CardStatus.ACTIVE) throw new CardNotActiveException("Card not active: " + card.getId());
+        if (card.getStatus() != CardStatus.ACTIVE) throw new BusinessRuleViolationException("CARD_NOT_ACTIVE", "Card is not active");
 
         Account account = accountRepository.findByIdForUpdate(card.getAccount().getId())
                         .orElseThrow(() -> new ResourceNotFoundException("Account", card.getAccount().getId()));
-        if (account.getStatus() != AccountStatus.ACTIVE) throw new AccountNotActiveException("Account not active: " + account.getId());
+        if (account.getStatus() != AccountStatus.ACTIVE) throw new BusinessRuleViolationException("ACCOUNT_NOT_ACTIVE", "Account is not active");
         if (account.getBalance().compareTo(command.amount()) < 0) throw new InsufficientFundsException("Insufficient funds: " + account.getId());
 
         entityManager.createNativeQuery("SET @session_user_id = :userId")
@@ -127,7 +127,7 @@ public class TransactionService {
     public TransactionDTO withdrawFunds(Integer accountId, WithdrawFundsCommand command, Integer requestingUserId) {
         Account account = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new ResourceNotFoundException("Account", accountId));
-        if (account.getStatus() != AccountStatus.ACTIVE) throw new AccountNotActiveException("Account not active: " + account.getId());
+        if (account.getStatus() != AccountStatus.ACTIVE) throw new BusinessRuleViolationException("ACCOUNT_NOT_ACTIVE", "Account is not active");
         if (account.getBalance().compareTo(command.amount()) < 0) throw new InsufficientFundsException("Insufficient funds: " + account.getId());
 
         entityManager.createNativeQuery("SET @session_user_id = :userId")
@@ -154,7 +154,7 @@ public class TransactionService {
     public TransactionDTO depositFunds(Integer accountId, DepositFundsCommand command, Integer requestingUserId) {
         Account account = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new ResourceNotFoundException("Account", accountId));
-        if (account.getStatus() != AccountStatus.ACTIVE) throw new AccountNotActiveException("Account not active: " + account.getId());
+        if (account.getStatus() != AccountStatus.ACTIVE) throw new BusinessRuleViolationException("ACCOUNT_NOT_ACTIVE", "Account is not active");
 
         entityManager.createNativeQuery("SET @session_user_id = :userId")
                 .setParameter("userId", requestingUserId)

@@ -43,22 +43,6 @@ public class GlobalExceptionHandler {
         return pd;
     }
 
-    @ExceptionHandler(AccountNotActiveException.class)
-    public ProblemDetail handleAccountNotActive(AccountNotActiveException ex) {
-        log.warn("Account not active: {}", ex.getMessage());
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
-        pd.setProperty("errorCode", "ACCOUNT_NOT_ACTIVE");
-        return pd;
-    }
-
-    @ExceptionHandler(CardNotActiveException.class)
-    public ProblemDetail handleCardNotActive(CardNotActiveException ex) {
-        log.info(ex.getMessage());
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-        pd.setProperty("errorCode", "CARD_NOT_ACTIVE");
-        return pd;
-    }
-
     @ExceptionHandler(InvalidTransferException.class)
     public ProblemDetail handleInvalidTransfer(InvalidTransferException ex) {
         log.info("Invalid transfer attempt: {}", ex.getMessage());
@@ -79,6 +63,14 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleBadRequest(BadRequestException ex) {
         log.info("Bad request: {}", ex.getMessage());
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        pd.setProperty("errorCode", ex.getErrorCode());
+        return pd;
+    }
+
+    @ExceptionHandler(BusinessRuleViolationException.class)
+    public ProblemDetail handleBusinessRuleViolation(BusinessRuleViolationException ex) {
+        log.info("Business rule violation: {}", ex.getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         pd.setProperty("errorCode", ex.getErrorCode());
         return pd;
     }

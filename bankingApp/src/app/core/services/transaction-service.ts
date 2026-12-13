@@ -100,7 +100,10 @@ export class TransactionService {
         if (status === 'ACCOUNT_NOT_FOUND') return 'Account not found';
         else if (status === 'FORBIDDEN_OPERATION') return 'Forbidden operation';
         else if (status === 'INSUFFICIENT_FUNDS') return 'Insufficient funds';
+        else if (status === 'SOURCE_ACCOUNT_NOT_ACTIVE') return 'Source account is not active';
+        else if (status === 'CARD_NOT_ACTIVE') return 'Card not active';
         else if (status === 'ACCOUNT_NOT_ACTIVE') return 'Account is not active';
+        else if (status === 'DESTINATION_UNAVAILABLE') return 'Destination account unavailable';
         else return null;
     }
 }
