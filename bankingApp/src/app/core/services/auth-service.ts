@@ -126,7 +126,7 @@ export class AuthService {
             map(res => this.mapUser(res)),
             tap(user => {
                 if (user.id === this.currentUser()?.id) {
-                    this.currentUser.set(user);
+                    this.currentUser.update(curr => ({ ...curr, ...user }));
                 }
             }),
             catchError((err: HttpErrorResponse) => {
