@@ -27,6 +27,12 @@ public class AppUserController {
         return ResponseEntity.ok(appUserService.update(id, command, principal.getId(), principal.isPrivileged()));
     }
 
+    @PatchMapping("/me/password")
+    public ResponseEntity<Void> changePassword(@RequestBody @Valid ChangePasswordCommand command, @AuthenticationPrincipal AppUserDetails principal) {
+        appUserService.changePassword(principal.getId(), command);
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Integer id, @AuthenticationPrincipal AppUserDetails principal) {
