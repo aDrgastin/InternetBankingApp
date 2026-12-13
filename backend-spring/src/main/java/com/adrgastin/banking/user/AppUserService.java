@@ -3,6 +3,7 @@ package com.adrgastin.banking.user;
 import com.adrgastin.banking.account.AccountRepository;
 import com.adrgastin.banking.account.AccountStatus;
 import com.adrgastin.banking.exception.BadRequestException;
+import com.adrgastin.banking.exception.DuplicateResourceException;
 import com.adrgastin.banking.exception.ForbiddenOperationException;
 import com.adrgastin.banking.exception.ResourceNotFoundException;
 import com.adrgastin.banking.security.RefreshTokenService;
@@ -32,11 +33,13 @@ public class AppUserService {
     }
 
     @Transactional
-    public AppUserDTO update(Integer id, UpdateProfileCommand command, Integer requestingUserId, boolean isPrivileged) {
-        AppUser appUser = appUserRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("AppUser", id));
+    public AppUserDTO update(Integer userId, UpdateProfileCommand command, Integer requestingUserId, boolean isPrivileged) {
+        AppUser appUser = appUserRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("AppUser", userId));
         if (!appUser.getId().equals(requestingUserId) && !isPrivileged)
-            throw new ResourceNotFoundException("AppUser", id);
+            throw new ResourceNotFoundException("AppUser", userId);
+        if (appUserRepository.existsByUsernameAndIdNot(command.username(), userId))
+            throw new DuplicateResourceException("Username", "Username already in use");
 
         entityManager.createNativeQuery("SET @session_user_id = :userId")
                 .setParameter("userId", requestingUserId)
@@ -47,7 +50,7 @@ public class AppUserService {
         appUser.setLastName(command.lastName());
         appUser.setEmail(command.email());
         AppUser updated = appUserRepository.save(appUser);
-        log.info("User {} updated by {}", id, requestingUserId);
+        log.info("User {} updated by {}", userId, requestingUserId);
         return AppUserDTO.from(updated);
     }
 
